@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Дежурства — PWA</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <style>
+    body {font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin:0; background:#0b1220; color:#e6f0ff}
+    header {display:flex; align-items:center; gap:12px; padding:12px 16px; position:sticky; top:0; background:#0e1628; border-bottom:1px solid #26324d;}
+    header h1 {font-size:18px; margin:0; font-weight:700}
+    .badge {background:#164e63; padding:4px 8px; border-radius:999px; font-size:12px;}
+    main {display:grid; grid-template-columns: 360px 1fr; min-height:calc(100vh - 56px);}
+    aside {border-right:1px solid #26324d; padding:16px; background:#0e1628}
+    section {padding:16px}
+    h2 {font-size:16px; margin:16px 0 8px}
+    label {display:block; font-size:13px; margin:8px 0 4px; color:#b8c7ff}
+    input, select, textarea {width:100%; padding:8px 10px; border-radius:8px; border:1px solid #3a4a70; background:#0b1220; color:#e6f0ff}
+    textarea {min-height:72px}
+    .row {display:flex; gap:8px}
+    .btn {display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:10px; border:1px solid #3a4a70; background:#152544; color:#e6f0ff; cursor:pointer}
+    .btn.primary {background:#0f766e; border-color:#0f766e}
+    .btn.warn {background:#7c2d12; border-color:#7c2d12}
+    .grid {display:grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap:8px}
+    .day {border:1px solid #3a4a70; border-radius:10px; min-height:140px; padding:8px; background:#111a31}
+    .day header {position:static; background:transparent; border:none; padding:0; margin-bottom:4px; justify-content:space-between}
+    .day .date {font-weight:700; font-size:13px}
+    .pill {display:inline-block; padding:2px 6px; border-radius:999px; font-size:11px; background:#1f3b76; margin-left:6px}
+    .slot {font-size:12px; margin:2px 0; padding:4px 6px; border-radius:6px; background:#16233f; border:1px dashed #2b3a61}
+    .slot.partial {background:#182a2d}
+    .flex {display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    .kpis {display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin:8px 0 0}
+    .card {background:#111a31; border:1px solid #3a4a70; border-radius:10px; padding:10px}
+    .muted {color:#a9b8d6; font-size:12px}
+    .table {width:100%; border-collapse:collapse; font-size:13px; margin-top:8px}
+    .table th, .table td {border-bottom:1px solid #2f3f64; padding:6px 8px; text-align:left}
+    .sticky {position:sticky; bottom:0; background:#0e1628; padding-top:8px}
+    .switch {display:flex; gap:8px; align-items:center}
+    .chip {padding:3px 8px; border:1px solid #3a4a70; border-radius:999px; font-size:12px}
+    .danger {color:#fecaca}
+    @media (max-width: 960px) { main {grid-template-columns: 1fr;} aside {order:2} }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Расписание дежурств (PWA)</h1>
+    <span class="badge" id="installStatus">offline-ready</span>
+    <div style="margin-left:auto" class="flex">
+      <button class="btn" id="btnInstall" hidden>Установить</button>
+      <button class="btn" id="btnExport">Экспорт .json</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none"/>
+      <button class="btn" id="btnImport">Импорт .json</button>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="row">
+        <div style="flex:1">
+          <label>Месяц</label>
+          <select id="month"></select>
+        </div>
+        <div style="flex:1">
+          <label>Год</label>
+          <input id="year" type="number" min="2020" max="2100"/>
+        </div>
+      </div>
+
+      <h2>Норматив</h2>
+      <div class="row">
+        <div style="flex:1">
+          <label>Кол-во врачей</label>
+          <input id="doctorCount" type="number" min="1" value="25"/>
+        </div>
+        <div style="flex:1">
+          <label>Вакантных ставок</label>
+          <input id="vacancies" type="number" min="0" value="0"/>
+        </div>
+      </div>
+      <label>Гос.праздники (yyyy-mm-dd, через запятую)</label>
+      <textarea id="holidays" placeholder="2025-01-01, 2025-01-07, ..."></textarea>
+      <div class="muted">По умолчанию выходные: суббота и воскресенье. Здесь можно добавить официальные переносы и праздники РФ.</div>
+
+      <h2>Врачи</h2>
+      <div class="flex">
+        <button class="btn" id="btnAddDoctor">+ Врач</button>
+        <button class="btn warn" id="btnClearDoctors">Очистить</button>
+      </div>
+      <table class="table" id="doctorsTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>ФИО</th>
+            <th>Ставка</th>
+            <th>Предпочт.посты</th>
+            <th>Запрет постов</th>
+            <th>Отпуск</th>
+            <th>Нельзя дни</th>
+            <th>1 число прошлого месяца</th>
+            <th>∑ч/мес</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <h2>Ограничения</h2>
+      <label>Несовместимые пары (ФИО через «;», пары через перенос строки)</label>
+      <textarea id="incompat" placeholder="Иванов; Петров
+Сидоров; Смирнов"></textarea>
+
+      <h2>Посты</h2>
+      <div class="card">
+        <div>Посты: 1, 2, 3, 4 (сутки 8:00–8:00; частичные: с 8:00)</div>
+        <div class="kpis">
+          <div class="chip">Пост 3 будни: 1 чел.</div>
+          <div class="chip">Пост 3 пт/выходн./праздн.: 3 чел.</div>
+          <div class="chip">Лишние дежурства → пост 3</div>
+          <div class="chip">1-е число: 00:00–08:00 — продолжение</div>
+        </div>
+      </div>
+
+      <div class="sticky">
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="btnGenerate">Сгенерировать</button>
+          <button class="btn" id="btnClear">Очистить расписание</button>
+        </div>
+        <div id="msg" class="muted" style="margin-top:8px"></div>
+      </div>
+    </aside>
+
+    <section>
+      <div class="flex">
+        <div class="card"><div class="muted">Рабочие дни</div><div id="kpiWorkdays" style="font-weight:700"></div></div>
+        <div class="card"><div class="muted">Норма часов</div><div id="kpiNorm" style="font-weight:700"></div></div>
+        <div class="card"><div class="muted">Полные сутки/врач</div><div id="kpiShifts" style="font-weight:700"></div></div>
+        <div class="card"><div class="muted">Остаток часов</div><div id="kpiRema" style="font-weight:700"></div></div>
+      </div>
+      <h2>Календарь</h2>
+      <div id="calendar" class="grid"></div>
+    </section>
+  </main>
+
+  <script src="scheduler.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
