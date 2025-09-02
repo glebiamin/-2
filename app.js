@@ -60,7 +60,8 @@ function readDoctors(){
     const ban = get('ban').split(',').map(s=>parseInt(s)).filter(n=>!isNaN(n));
     const vacation = get('vacation').split(',').map(s=>s.trim()).filter(Boolean);
     const cantDays = get('cantDays').split(',').map(s=>s.trim()).filter(Boolean);
-    return {name, stake, pref, ban, vacation, cantDays};
+    const carry = get('carry');
+    return {name, stake, pref, ban, vacation, cantDays, carry};
   });
 }
 
@@ -141,7 +142,7 @@ function renderCalendar(result){
 
   const msg = $('#msg');
   if(result.holes.length){
-    msg.innerHTML = 'Внимание: не закрыты позиции в некоторые дни ('+result.holes.length+'). Проверьте ограничения или добавьте 1.5 ставки.';
+    msg.innerHTML = 'Внимание: не закрыты позиции в некоторые дни ('+result.holes.length+'). Проверьте ограничения или добавьте 1.5 <br>Подробнее: '+result.holes.map(h=>h.date).join(', ');
   } else {
     msg.textContent = 'Расписание закрыто полностью.';
   }
